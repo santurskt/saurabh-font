@@ -34,7 +34,8 @@
 
 ## डाउनलोड र इन्स्टल / Download & Installation
 
-👉 **Releases** सेक्सनबाट **`Saurabh-Font-v2.0.0.zip`** एक क्लिकमा डाउनलोड गर्नुहोस् (वा `fonts/ttf/` फोल्डरबाट `.ttf` फाइलहरू लिनुहोस्)।
+👉 **[⬇️ Saurabh-Font-v2.0.0.zip (सबै ५ वेट — TTF + WOFF2 + CSS + OFL) डाउनलोड गर्नुहोस्](https://github.com/santurskt/saurabh-font/raw/main/releases/Saurabh-Font-v2.0.0.zip)**  
+*(वा माथिको `fonts/ttf/` फोल्डरबाट छुट्टाछुट्टै `.ttf` फाइलहरू डाउनलोड गर्न सक्नुहुन्छ।)*
 
 ### Windows
 1. ZIP अनजिप गरी `fonts/ttf/` भित्रका सबै ५ वटा `.ttf` फाइल छान्नुहोस्।
