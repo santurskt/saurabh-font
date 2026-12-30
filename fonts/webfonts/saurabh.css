@@ -1,0 +1,41 @@
+/* Saurabh (सौरभ) v2.0 — 5-Weight Nepali Unicode Book Serif */
+
+@font-face {
+  font-family: 'Saurabh';
+  src: url('./Saurabh-Light.woff2') format('woff2');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Saurabh';
+  src: url('./Saurabh-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Saurabh';
+  src: url('./Saurabh-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Saurabh';
+  src: url('./Saurabh-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Saurabh';
+  src: url('./Saurabh-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
