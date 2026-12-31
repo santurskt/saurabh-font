@@ -21,20 +21,24 @@ Features:
 Licensed under the SIL Open Font License 1.1 (see OFL.txt).
 """
 
+import copy
+import json
 import math
 import os
 import zipfile
 import numpy as np
 from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables import ttProgram
+from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 
 SRC_REGULAR = "/usr/share/fonts/truetype/annapurna/AnnapurnaSIL-Regular.ttf"
 SRC_BOLD = "/usr/share/fonts/truetype/annapurna/AnnapurnaSIL-Bold.ttf"
 
-REPO_ROOT = "/home/antigravity/saurabh-font"
+REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+DIGITS_JSON = os.path.join(REPO_ROOT, "saurabh_digits.json")
 TTF_DIR = os.path.join(REPO_ROOT, "fonts", "ttf")
 WEB_DIR = os.path.join(REPO_ROOT, "fonts", "webfonts")
-DIST_DIR = os.path.join(REPO_ROOT, "dist")
+REL_DIR = os.path.join(REPO_ROOT, "releases")
 
 SY = 1.000
 
@@ -45,8 +49,10 @@ STRIP_TABLES = (
 
 COPYRIGHT_STR = (
     "Copyright (c) 2026 Saurabh Font Project. "
-    "Portions derived from SIL Open Font License 1.1 Devanagari outlines "
-    "(Copyright (c) 2007-2023 SIL International)."
+    "Copyright (c) 2007-2023 SIL International. "
+    "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari). "
+    "Copyright (c) 2014, Eduardo Rodriguez Tunni. Copyright (c) 2000, Modular Infotech, Pune, INDIA. All rights reserved. "
+    "Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI)."
 )
 LICENSE_SHORT = (
     "This Font Software is licensed under the SIL Open Font License, Version 1.1. "
@@ -553,6 +559,8 @@ def update_metadata_and_metrics(font, spec):
     hhea.lineGap = typo_gap
 
     os2 = font["OS/2"]
+    if os2.version < 4:
+        os2.version = 4
     os2.achVendID = "SRBH"
     os2.usWeightClass = spec["weight_class"]
     os2.sTypoAscender = typo_asc
@@ -571,6 +579,92 @@ def update_metadata_and_metrics(font, spec):
     gasp = newTable("gasp")
     gasp.gaspRange = {0xFFFF: 0x000F}
     font["gasp"] = gasp
+
+
+_DIGITS_CACHE = None
+
+
+def refine_digits(font, spec):
+    """Install redesigned classical book-serif Devanagari (०–९), Nepali ८/५/९, fractions & English (0–9)."""
+    global _DIGITS_CACHE
+    if _DIGITS_CACHE is None:
+        with open(DIGITS_JSON, "r", encoding="utf-8") as fp:
+            _DIGITS_CACHE = json.load(fp)
+
+    w_data = _DIGITS_CACHE[spec["style"]]
+    glyf = font["glyf"]
+    hmtx = font["hmtx"]
+
+    for gn, data in w_data.items():
+        if gn not in glyf:
+            continue
+        g = glyf[gn]
+        g.numberOfContours = len(data["ends"])
+        g.coordinates = GlyphCoordinates([tuple(p) for p in data["pts"]])
+        g.endPtsOfContours = list(data["ends"])
+        g.flags = bytearray(data["flags"])
+        g.program = ttProgram.Program()
+        g.recalcBounds(glyf)
+        hmtx[gn] = (int(data["adv"]), int(g.xMin))
+
+    # Prevent standard ligatures (`liga`) from auto-converting slash dates (e.g. १/२/२०८३)
+    # into vulgar fractions while preserving `frac` for both `fraction` (U+2044) and `slash`.
+    if "GSUB" in font:
+        gsub = font["GSUB"].table
+        liga_recs = [fr for fr in gsub.FeatureList.FeatureRecord if fr.FeatureTag == "liga"]
+        frac_lks = set()
+        for fr in gsub.FeatureList.FeatureRecord:
+            if fr.FeatureTag == "frac":
+                frac_lks.update(fr.Feature.LookupListIndex)
+
+        cloned_map = {}
+        for fr in liga_recs:
+            new_indices = []
+            for li in fr.Feature.LookupListIndex:
+                lk = gsub.LookupList.Lookup[li]
+                has_digit_slash = False
+                for st in lk.SubTable:
+                    sub = st.ExtSubTable if lk.LookupType == 7 else st
+                    if hasattr(sub, "ligatures"):
+                        for k, ligs in sub.ligatures.items():
+                            if "096" in k and any("slash" in lig.Component for lig in ligs):
+                                has_digit_slash = True
+                                break
+                if has_digit_slash:
+                    if li in frac_lks:
+                        if li not in cloned_map:
+                            new_lk = copy.deepcopy(lk)
+                            for st in new_lk.SubTable:
+                                sub = st.ExtSubTable if new_lk.LookupType == 7 else st
+                                if hasattr(sub, "ligatures"):
+                                    for k in list(sub.ligatures.keys()):
+                                        if "096" in k:
+                                            kept = [lig for lig in sub.ligatures[k] if "slash" not in lig.Component]
+                                            if kept:
+                                                sub.ligatures[k] = kept
+                                            else:
+                                                del sub.ligatures[k]
+                            new_li = len(gsub.LookupList.Lookup)
+                            gsub.LookupList.Lookup.append(new_lk)
+                            gsub.LookupList.LookupCount = len(gsub.LookupList.Lookup)
+                            cloned_map[li] = new_li
+                        new_indices.append(cloned_map[li])
+                    else:
+                        for st in lk.SubTable:
+                            sub = st.ExtSubTable if lk.LookupType == 7 else st
+                            if hasattr(sub, "ligatures"):
+                                for k in list(sub.ligatures.keys()):
+                                    if "096" in k:
+                                        kept = [lig for lig in sub.ligatures[k] if "slash" not in lig.Component]
+                                        if kept:
+                                            sub.ligatures[k] = kept
+                                        else:
+                                            del sub.ligatures[k]
+                        new_indices.append(li)
+                else:
+                    new_indices.append(li)
+            fr.Feature.LookupListIndex = new_indices
+            fr.Feature.LookupCount = len(new_indices)
 
 
 def build_weight(spec):
@@ -651,6 +745,7 @@ def build_weight(spec):
         hmtx[gn] = (new_adv, new_lsb)
 
     refine_dandas(font, spec)
+    refine_digits(font, spec)
     transform_gpos(font, sx, SY, spec["shirorekha_nudge"])
     set_nepali_defaults_in_gsub(font)
     update_metadata_and_metrics(font, spec)
@@ -692,8 +787,9 @@ def write_web_css():
 
 def write_ofl_license():
     ofl_text = """Copyright (c) 2026 Saurabh Font Project
-Portions derived from SIL Open Font License 1.1 Devanagari outlines
-(Copyright (c) 2007-2023 SIL International).
+Copyright (c) 2007-2023 SIL International.
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari)
+Copyright (c) 2014, Eduardo Rodriguez Tunni. Copyright (c) 2000, Modular Infotech, Pune, INDIA. All rights reserved. Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI) (astigma@astigmatic.com). All rights reserved.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -793,9 +889,25 @@ IN THE FONT SOFTWARE.
     print(f"  -> {ofl_path}")
 
 
+def package_release_zip():
+    os.makedirs(REL_DIR, exist_ok=True)
+    zip_path = os.path.join(REL_DIR, "Saurabh-Font-v2.0.0.zip")
+    prefix = "Saurabh-Font-v2.0.0"
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for spec in WEIGHT_SPECS:
+            ps = spec["ps_name"]
+            zf.write(os.path.join(TTF_DIR, f"{ps}.ttf"), f"{prefix}/ttf/{ps}.ttf")
+            zf.write(os.path.join(WEB_DIR, f"{ps}.woff2"), f"{prefix}/webfonts/{ps}.woff2")
+        zf.write(os.path.join(WEB_DIR, "saurabh.css"), f"{prefix}/webfonts/saurabh.css")
+        zf.write(os.path.join(REPO_ROOT, "OFL.txt"), f"{prefix}/OFL.txt")
+        zf.write(os.path.join(REPO_ROOT, "README.md"), f"{prefix}/README.md")
+    print(f"  -> {zip_path} ({os.path.getsize(zip_path):,} bytes)")
+
+
 if __name__ == "__main__":
     for spec in WEIGHT_SPECS:
         build_weight(spec)
     write_web_css()
     write_ofl_license()
+    package_release_zip()
     print("\nSaurabh v2.0 5-weight family build complete!")

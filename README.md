@@ -84,4 +84,4 @@ python3 build_saurabh.py
 **Saurabh** is licensed under the **SIL Open Font License, Version 1.1** — see [OFL.txt](OFL.txt) for full terms.
 Free for personal, academic, government, commercial publishing, PDF embedding, and web use.
 
-*Portions derived from SIL Open Font License 1.1 Devanagari outlines (Copyright © 2007–2023 SIL International).*
+*Portions derived from SIL Open Font License 1.1 outlines: Copyright (c) 2007-2023 SIL International; Copyright 2022 The Noto Project Authors (https://github.com/notofonts/devanagari); Copyright (c) 2014, Eduardo Rodriguez Tunni. Copyright (c) 2000, Modular Infotech, Pune, INDIA. All rights reserved. Copyright (c) 2011 by Brian J. Bonislawsky DBA Astigmatic (AOETI).*
